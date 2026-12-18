@@ -19,6 +19,11 @@ index.html, sw.js, manifest.webmanifest, logo.png, icon-192.png, icon-512.png, i
 3. Bấm nút **Chia sẻ** → **Thêm vào Màn hình chính** → **Thêm**.
 4. Từ nay mở bằng biểu tượng PN trên màn hình chính, **không cần mạng**.
 
+## Mật khẩu
+- Mật khẩu mặc định khi mở: **1011@**. Vào thẻ **Đổi mật khẩu** để đổi. Bấm **🔒 Khóa** ở đầu trang để khóa lại.
+- Phần mềm tự khóa nếu rời khỏi ứng dụng hơn 10 phút.
+- Mật khẩu này chỉ ngăn người cầm máy mở xem, không phải mã hóa. Nên đổi mật khẩu ngay lần đầu dùng.
+
 ## Lưu ý quan trọng
 - **Dữ liệu nằm trong iPad**, không lên GitHub. Mỗi thiết bị / mỗi địa chỉ web có dữ liệu riêng.
 - Dữ liệu cũ ở bản file HTML trước đây **không tự chuyển sang**. Hãy bấm sao lưu ở bản cũ, rồi vào bản mới bấm **Phục hồi từ file**.

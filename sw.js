@@ -1,5 +1,5 @@
 /* Service worker: giúp phần mềm chạy offline. Đổi số phiên bản V khi cập nhật file. */
-const V = 'congno-pn-v1';
+const V = 'congno-pn-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
