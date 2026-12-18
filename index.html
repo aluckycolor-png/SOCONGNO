@@ -62,35 +62,35 @@ function stat(p){let t=db.tx.filter(x=>x.who==p.id),sum=a=>a.reduce((s,x)=>s+x.a
 const opts=a=>a.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.type})</option>`).join('');
 const table=(h,r)=>`<div class="sc"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.join('')||`<tr><td colspan="${h.length}">Chưa có dữ liệu</td></tr>`}</table></div>`;
 const p2=n=>String(n).padStart(2,'0'),slug=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').replace(/[^a-z0-9]+/gi,'_').replace(/^_|_$/g,'');
-let rep={type:'Tháng',year:new Date().getFullYear(),n:new Date().getMonth()+1},pdfFile=null;
+let rep={detail:false,type:'Tháng',year:new Date().getFullYear(),n:new Date().getMonth()+1},pdfFile=null;
 const rangeOf=(t,y,n)=>{if(t=='Tháng')return[`${y}-${p2(n)}-01`,n==12?`${y+1}-01-01`:`${y}-${p2(n+1)}-01`];let m=(n-1)*3+1;return[`${y}-${p2(m)}-01`,n==4?`${y+1}-01-01`:`${y}-${p2(m+3)}-01`]};
 const lastDay=b=>{let d=new Date(b+'T00:00:00');d.setDate(d.getDate()-1);return d.toLocaleDateString('sv')};
 const plabel=(t,n,y)=>(t=='Tháng'?'Tháng ':'Quý ')+n+'/'+y;
 function period(p,a,b){let op=p.old,d=0,c=0;for(const x of db.tx){if(x.who!=p.id)continue;if(x.date<a)op+=x.pay?-x.amount:x.amount;else if(x.date<b){if(x.pay)c+=x.amount;else d+=x.amount}}return{op,d,c,cl:op+d-c}}
 const shopLines=()=>[db.shop,db.addr,db.tel&&'Điện thoại: '+db.tel].filter(Boolean);
-const repSel=wn=>`<select onchange="repSet('type',this.value)"><option ${rep.type=='Tháng'?'selected':''}>Tháng</option><option ${rep.type=='Quý'?'selected':''}>Quý</option></select> ${wn?`<select onchange="repSet('n',this.value)">${Array.from({length:rep.type=='Tháng'?12:4},(_,i)=>`<option value="${i+1}" ${rep.n==i+1?'selected':''}>${i+1}</option>`).join('')}</select>`:''} năm <input type="number" value="${rep.year}" style="width:90px" onchange="repSet('year',this.value)">`;
+const repSel=wn=>`<select onchange="repSet('type',this.value)"><option ${rep.type=='Tháng'?'selected':''}>Tháng</option><option ${rep.type=='Quý'?'selected':''}>Quý</option></select> ${wn?`<select onchange="repSet('n',this.value)">${Array.from({length:rep.type=='Tháng'?12:4},(_,i)=>`<option value="${i+1}" ${rep.n==i+1?'selected':''}>${i+1}</option>`).join('')}</select>`:''} năm <input type="number" value="${rep.year}" style="width:90px" onchange="repSet('year',this.value)"> <label><input type="checkbox" ${rep.detail?'checked':''} onchange="rep.detail=this.checked;show(tab)"> kèm chi tiết mặt hàng (đơn vị tính, số lượng)</label>`;
 function repSet(k,v){if(k=='type'){rep.type=v;let m=new Date().getMonth();rep.n=v=='Tháng'?m+1:Math.floor(m/3)+1}else rep[k]=+v;if(!(rep.year>=2000&&rep.year<=2100))rep.year=new Date().getFullYear();show(tab)}
 function reportDoc(){let[a,b]=rangeOf(rep.type,rep.year,rep.n),rows=[];
  for(const ty of [KH,NCC]){let t={op:0,d:0,c:0,cl:0},n0=rows.length;
   for(const p of db.people.filter(p=>p.type==ty)){let r=period(p,a,b);if(!(r.op||r.d||r.c||r.cl))continue;rows.push({c:[p.name+(p.org?' ('+p.org+')':''),ty,f(r.op),f(r.d),f(r.c),f(r.cl)]});for(const k in t)t[k]+=r[k]}
   rows.push({b:1,c:['Tổng '+ty.toLowerCase(),'',f(t.op),f(t.d),f(t.c),f(t.cl)]})}
  return{title:'BÁO CÁO CÔNG NỢ '+plabel(rep.type,rep.n,rep.year).toUpperCase(),sub:['Từ '+dmy(a)+' đến '+dmy(lastDay(b)),'Ngày lập: '+dmy(iso())],
-  cols:[['Tên',.27,'l'],['Loại',.17,'l'],['Nợ đầu kỳ',.14,'r'],['Phát sinh',.14,'r'],['Thu / trả',.14,'r'],['Nợ cuối kỳ',.14,'r']],rows,foot:['Số âm là trả dư / ứng trước.'],sign:0}}
+  cols:[['Tên',.27,'l'],['Loại',.17,'l'],['Nợ đầu kỳ',.14,'r'],['Phát sinh',.14,'r'],['Thu / trả',.14,'r'],['Nợ cuối kỳ',.14,'r']],rows,foot:['Số âm là trả dư / ứng trước.'],sign:0,t2:rep.detail?goodsSum(a,b):null}}
 function partnerDoc(p){let n=rep.type=='Tháng'?12:4,rows=[];
  for(let i=1;i<=n;i++){let[a,b]=rangeOf(rep.type,rep.year,i),r=period(p,a,b);if(!(r.op||r.d||r.c||r.cl))continue;rows.push({c:[plabel(rep.type,i,rep.year),f(r.op),f(r.d),f(r.c),f(r.cl)]})}
  if(!rows.length)rows.push({c:['Chưa có phát sinh trong năm','','','','']});let s=stat(p);
  return{title:'PHIẾU CÔNG NỢ',sub:[p.type+': '+p.name,'Đơn vị: '+(p.org||''),'Năm '+rep.year+', theo '+rep.type.toLowerCase()+'. Ngày lập: '+dmy(iso())],
   cols:[['Kỳ',.28,'l'],['Nợ đầu kỳ',.18,'r'],['Phát sinh nợ',.18,'r'],[p.type==KH?'Đã thu':'Đã trả',.18,'r'],['Nợ cuối kỳ',.18,'r']],rows,
-  foot:['CÒN NỢ HIỆN TẠI: '+f(s.left)+' đ'+(s.late>0?' (quá hạn '+f(s.late)+' đ)':'')],sign:1}}
+  foot:['CÒN NỢ HIỆN TẠI: '+f(s.left)+' đ'+(s.late>0?' (quá hạn '+f(s.late)+' đ)':'')],sign:1,t2:rep.detail?partnerLines(p):null}}
 const docHTML=d=>`<div style="text-align:center">${shopLines().map((x,i)=>i?`<div>${esc(x)}</div>`:`<div><b>${esc(x)}</b></div>`).join('')}<h2>${esc(d.title)}</h2>${d.sub.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`+
  table(d.cols.map(c=>c[0]),d.rows.map(r=>`<tr${r.b?' style="font-weight:bold;background:#eef3f8"':''}>${r.c.map((x,i)=>`<td class="${d.cols[i][2]=='r'?'r':''}">${esc(x)}</td>`).join('')}</tr>`))+
- d.foot.map(x=>`<h3>${esc(x)}</h3>`).join('')+(d.sign?`<p style="display:flex;justify-content:space-around;height:90px"><b>Người lập phiếu</b><b>Người xác nhận</b></p>`:'');
+ d.foot.map(x=>`<h3>${esc(x)}</h3>`).join('')+(d.t2?`<h3>${esc(d.t2.title)}</h3>`+table(d.t2.cols.map(c=>c[0]),d.t2.rows.map(r=>`<tr>${r.c.map((x,i)=>`<td class="${d.t2.cols[i][2]=='r'?'r':''}">${esc(x)}</td>`).join('')}</tr>`)):'')+(d.sign?`<p style="display:flex;justify-content:space-around;height:90px"><b>Người lập phiếu</b><b>Người xác nhận</b></p>`:'');
 async function makePDF(d){const W=1240,H=1754,M=80,F='Arial, Helvetica, sans-serif',pages=[],lg=document.querySelector('img[alt="Logo cửa hàng"]');let cv,x,y;
- const font=(px,b)=>{x.font=(b?'bold ':'')+px+'px '+F},colW=d.cols.map(c=>(W-2*M)*c[1]);
+ let cols=d.cols,colW=cols.map(c=>(W-2*M)*c[1]);const font=(px,b)=>{x.font=(b?'bold ':'')+px+'px '+F},setCols=c=>{cols=c;colW=c.map(k=>(W-2*M)*k[1])};
  const fit=(t,w)=>{t=String(t);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'};
  const row=(cells,o)=>{let px=M,h=46;x.fillStyle=o.bg||'#fff';x.fillRect(M,y,W-2*M,h);
-  cells.forEach((t,i)=>{x.strokeStyle='#bbb';x.strokeRect(px,y,colW[i],h);x.fillStyle=o.fg||'#000';font(24,o.b);let r=d.cols[i][2]=='r';x.textAlign=r?'right':'left';x.fillText(fit(t,colW[i]-20),r?px+colW[i]-10:px+10,y+h/2);px+=colW[i]});y+=h};
- const hdr=()=>row(d.cols.map(c=>c[0]),{bg:'#1f4e78',fg:'#fff',b:1});
+  cells.forEach((t,i)=>{x.strokeStyle='#bbb';x.strokeRect(px,y,colW[i],h);x.fillStyle=o.fg||'#000';font(24,o.b);let r=cols[i][2]=='r';x.textAlign=r?'right':'left';x.fillText(fit(t,colW[i]-20),r?px+colW[i]-10:px+10,y+h/2);px+=colW[i]});y+=h};
+ const hdr=()=>row(cols.map(c=>c[0]),{bg:'#1f4e78',fg:'#fff',b:1});
  const page=(first,th)=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='middle';pages.push(cv);y=M;
   if(first){if(lg&&lg.naturalWidth){let h=130,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,(W-w)/2,y,w,h);y+=h+15}
    x.textAlign='center';x.fillStyle='#000';shopLines().forEach((t,i)=>{font(i?24:28,!i);x.fillText(fit(t,W-2*M),W/2,y+16);y+=34});
@@ -98,7 +98,8 @@ async function makePDF(d){const W=1240,H=1754,M=80,F='Arial, Helvetica, sans-ser
   if(th)hdr()};
  page(1,1);d.rows.forEach(r=>{if(y+46>H-M-60)page(0,1);row(r.c,{bg:r.b?'#eef3f8':'#fff',b:r.b})});
  y+=30;d.foot.forEach(t=>{if(y>H-M-80)page(0,0);font(30,1);x.fillStyle='#000';x.textAlign='left';x.fillText(t,M,y+15);y+=48});
- if(d.sign){if(y>H-M-280)page(0,0);y+=30;font(26,1);x.fillStyle='#000';x.textAlign='center';x.fillText('Người lập phiếu',W*.28,y);x.fillText('Người xác nhận',W*.72,y)}
+ if(d.t2){setCols(d.t2.cols);if(y>H-M-220)page(0,0);y+=30;font(28,1);x.fillStyle='#000';x.textAlign='left';x.fillText(d.t2.title,M,y+14);y+=44;hdr();d.t2.rows.forEach(r=>{if(y+46>H-M-60)page(0,1);row(r.c,{bg:'#fff'})});setCols(d.cols)}
+ if(d.sign){if(y>H-M-280)page(0,0);y+=d.t2?70:30;font(26,1);x.fillStyle='#000';x.textAlign='center';x.fillText('Người lập phiếu',W*.28,y);x.fillText('Người xác nhận',W*.72,y)}
  pages.forEach((c,i)=>{let g=c.getContext('2d');g.font='20px '+F;g.fillStyle='#888';g.textAlign='center';g.textBaseline='middle';g.fillText('Trang '+(i+1)+'/'+pages.length,W/2,H-40)});
  return buildPDF(pages.map(c=>({w:W,h:H,bytes:Uint8Array.from(atob(c.toDataURL('image/jpeg',.9).split(',')[1]),ch=>ch.charCodeAt(0))})))}
 function buildPDF(j){const enc=new TextEncoder(),parts=[],off=[];let len=0;
@@ -117,14 +118,67 @@ async function mkPDF(k){let pr=k=='r'?null:person(sel),d=k=='r'?reportDoc():part
 function viewPDF(){if(pdfFile)window.open(URL.createObjectURL(pdfFile))}
 async function deliverPDF(){let f=pdfFile;if(!f)return;
  if(window.showDirectoryPicker){let h=await getDir(true);if(!h&&confirm('Chưa chọn thư mục sao lưu. Chọn thư mục bkcongnopn bây giờ?')){await chooseFolder(true);h=await getDir(true)}
-  if(h){try{await writeTo(h,f.name,f);return alert('Đã lưu PDF vào thư mục '+h.name+':\n'+f.name)}catch(e){alert('Không ghi được vào thư mục: '+e.message)}}}
+  if(h){try{await writeTo(h,f.name,f);return alert('Đã lưu file vào thư mục '+h.name+':\n'+f.name)}catch(e){alert('Không ghi được vào thư mục: '+e.message)}}}
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:f.name});return}catch(e){if(e.name=='AbortError')return}}
  let a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+const nf=n=>(+n).toLocaleString('vi-VN',{maximumFractionDigits:3});
+function goodsSum(a,b){let m={};for(const x of db.tx){if(x.pay||x.date<a||x.date>=b)continue;let ty=(person(x.who)||{}).type||'';for(const i of x.items){let k=ty+'|'+i.name+'|'+i.unit,e=m[k]||(m[k]={ty,name:i.name,unit:i.unit,qty:0,amt:0});e.qty+=i.qty;e.amt+=Math.round(i.qty*i.price)}}
+ let rows=Object.values(m).sort((u,v)=>u.ty.localeCompare(v.ty)||u.name.localeCompare(v.name)).map(e=>({c:[e.ty==KH?'Bán cho khách':'Nhập từ NCC',e.name,e.unit,nf(e.qty),f(e.amt)]}));
+ return rows.length?{title:'Tổng hợp mặt hàng trong kỳ',cols:[['Loại',.22,'l'],['Mặt hàng',.30,'l'],['ĐVT',.12,'l'],['Số lượng',.16,'r'],['Thành tiền',.20,'r']],rows}:null}
+function partnerLines(p){let a=rep.year+'-01-01',b=(rep.year+1)+'-01-01',rows=[];
+ for(const x of db.tx.filter(x=>x.who==p.id&&x.date>=a&&x.date<b).sort((u,v)=>u.date.localeCompare(v.date)||u.id-v.id)){
+  if(x.pay)rows.push({c:[dmy(x.date),p.type==KH?'Thu tiền':'Trả tiền','','','',f(x.amount)]});
+  else x.items.forEach(i=>rows.push({c:[dmy(x.date),i.name,i.unit,nf(i.qty),f(i.price),f(Math.round(i.qty*i.price))]}))}
+ return rows.length?{title:'Chi tiết mặt hàng năm '+rep.year,cols:[['Ngày',.14,'l'],['Mặt hàng / nội dung',.30,'l'],['ĐVT',.10,'l'],['Số lượng',.13,'r'],['Đơn giá',.16,'r'],['Thành tiền',.17,'r']],rows}:null}
+const crcT=(()=>{let t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zip(files){const enc=new TextEncoder(),parts=[],cd=[],u16=n=>[n&255,n>>8&255],u32=n=>[n&255,n>>8&255,n>>16&255,n>>24&255];let off=0;
+ for(const f of files){const nm=enc.encode(f.name),d=enc.encode(f.data),cr=crc(d);
+  const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0)]);
+  parts.push(lh,nm,d);
+  cd.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+  off+=lh.length+nm.length+d.length}
+ let cds=off;for(const c of cd){parts.push(c);off+=c.length}
+ parts.push(new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(off-cds),...u32(cds),0,0]));
+ return new Blob(parts,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function xlsx(sheets){const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',
+ E=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+ col=i=>{let t='';for(i++;i>0;i=Math.floor((i-1)/26))t=String.fromCharCode(65+(i-1)%26)+t;return t},
+ ser=d=>Math.round((Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))-Date.UTC(1899,11,30))/864e5),
+ cell=(c,r,i)=>{let ref=col(i)+(r+1);if(c==null||c==='')return'';
+  if(typeof c=='number')return`<c r="${ref}" s="2"><v>${c}</v></c>`;
+  if(typeof c=='object'){if('d' in c)return c.d?`<c r="${ref}" s="3"><v>${ser(c.d)}</v></c>`:'';if('q' in c)return`<c r="${ref}"><v>${c.q}</v></c>`;
+   return`<c r="${ref}" t="inlineStr" s="1"><is><t xml:space="preserve">${E(c.h)}</t></is></c>`}
+  return`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${E(c)}</t></is></c>`},
+ sx=q=>X+`<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${q.w.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${q.rows.map((r,ri)=>`<row r="${ri+1}">${r.map((c,i)=>cell(c,ri,i)).join('')}</row>`).join('')}</sheetData></worksheet>`,
+ n=sheets.length,R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ return zip([
+  {name:'[Content_Types].xml',data:X+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+  {name:'_rels/.rels',data:X+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+  {name:'xl/workbook.xml',data:X+`<workbook ${NS} xmlns:r="${R}"><sheets>${sheets.map((q,i)=>`<sheet name="${E(q.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`},
+  {name:'xl/_rels/workbook.xml.rels',data:X+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${n+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`},
+  {name:'xl/styles.xml',data:X+`<styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
+  ...sheets.map((q,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:sx(q)}))])}
+function exportXlsx(k){const p=k=='p'?person(sel):null,H=a=>a.map(h=>({h})),sheets=[],nm=p?'congno_'+slug(p.name)+'_'+rep.year+'.xlsx':'congno_'+iso()+'.xlsx';
+ if(p){let n=rep.type=='Tháng'?12:4,rows=[H(['Kỳ','Nợ đầu kỳ','Phát sinh nợ',p.type==KH?'Đã thu':'Đã trả','Nợ cuối kỳ'])];
+  for(let i=1;i<=n;i++){let[a,b]=rangeOf(rep.type,rep.year,i),r=period(p,a,b);rows.push([plabel(rep.type,i,rep.year).replace('/','-'),r.op,r.d,r.c,r.cl])}
+  sheets.push({name:'Công nợ theo '+rep.type.toLowerCase(),w:[16,16,16,16,16],rows})}
+ else{let[a,b]=rangeOf(rep.type,rep.year,rep.n),rows=[H(['Tên','Đơn vị','Loại','Nợ đầu kỳ','Phát sinh nợ','Đã thu / trả','Nợ cuối kỳ'])];
+  for(const q of db.people){let r=period(q,a,b);rows.push([q.name,q.org||'',q.type,r.op,r.d,r.c,r.cl])}
+  sheets.push({name:('Công nợ '+rep.type+' '+rep.n+'-'+rep.year).slice(0,31),w:[28,24,16,16,16,16,16],rows})}
+ let L=[H(['Ngày','Đối tác','Đơn vị','Loại đối tác','Giao dịch','Mặt hàng','ĐVT','Số lượng','Đơn giá','Thành tiền (phát sinh nợ)','Đã thu / trả','Hạn trả','Ghi chú'])];
+ for(const x of db.tx.filter(x=>!p||x.who==p.id).sort((u,v)=>u.date.localeCompare(v.date)||u.id-v.id)){let q=person(x.who)||{};
+  if(x.pay)L.push([{d:x.date},q.name,q.org||'',q.type,q.type==KH?'Thu tiền':'Trả tiền','','','','','',x.amount,'',x.note||'']);
+  else x.items.forEach((i,j)=>L.push([{d:x.date},q.name,q.org||'',q.type,q.type==KH?'Bán nợ':'Nhập nợ',i.name,i.unit,{q:i.qty},i.price,Math.round(i.qty*i.price),'',{d:j?'':x.due||''},j?'':x.note||'']))}
+ sheets.push({name:'Chi tiết phát sinh',w:[12,24,22,16,14,24,10,12,14,18,16,12,26],rows:L});
+ if(!p){sheets.push({name:'Danh mục',w:[28,24,16,16,16,16,16],rows:[H(['Tên','Đơn vị','Loại','Điện thoại','Nợ cũ','Còn nợ','Quá hạn']),...db.people.map(q=>{let t=stat(q);return[q.name,q.org||'',q.type,q.phone||'',q.old,t.left,t.late]})]});
+  sheets.push({name:'Mặt hàng',w:[28,12,16],rows:[H(['Tên hàng','ĐVT','Đơn giá']),...db.goods.map(g=>[g.name,g.unit||'',g.price])]})}
+ pdfFile=new File([xlsx(sheets)],nm,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});deliverPDF()}
 const views={
 'Tổng hợp':()=>{let tot=t=>db.people.filter(p=>p.type==t).reduce((s,p)=>s+stat(p).left,0);
  return`<section class="no"><b>Khách còn nợ mình: ${f(tot(KH))} đ</b><br><b>Mình còn nợ nhà cung cấp: ${f(tot(NCC))} đ</b><p>Số âm là trả dư / ứng trước. Số liệu ngày ${dmy(iso())}.</p>
  <input class="no" id="q" placeholder="Tìm tên..." oninput="filter()">${table(['Tên','Loại','Còn nợ','Quá hạn','<span class="no"></span>'],db.people.map(p=>{let s=stat(p);return`<tr class="p ${s.late>0?'late':''}"><td>${esc(p.name)}</td><td>${p.type}</td><td class="r">${f(s.left)}</td><td class="r">${f(s.late)}</td><td class="no"><button onclick="openP(${p.id})">Xem / In</button></td></tr>`}))}</section>
- <section><h3 class="no">Báo cáo công nợ theo kỳ (in / lưu PDF)</h3><p class="no">Chọn kỳ báo cáo: ${repSel(true)}</p>${docHTML(reportDoc())}<p class="no"><button onclick="print()">In báo cáo</button> <button onclick="mkPDF('r')">Tạo file PDF</button> <span id="pdfbox"></span></p></section>`},
+ <section><h3 class="no">Báo cáo công nợ theo kỳ (in / lưu PDF)</h3><p class="no">Chọn kỳ báo cáo: ${repSel(true)}</p>${docHTML(reportDoc())}<p class="no"><button onclick="print()">In báo cáo</button> <button onclick="mkPDF('r')">Tạo file PDF</button> <button onclick="exportXlsx('all')">Xuất Excel</button> <span id="pdfbox"></span></p></section>`},
 'Nhập phát sinh':()=>!db.people.length?'<section>Hãy thêm khách hàng / nhà cung cấp ở mục Danh mục trước.</section>':`<section>
  <p>Ngày <input type="date" id="date" value="${iso()}"> Đối tác <select id="who">${opts(db.people)}</select>
  <select id="kind" onchange="kindChange()"><option value="0">Mua bán ghi nợ</option><option value="1">Thu tiền / Trả tiền</option></select></p>
@@ -142,14 +196,15 @@ const views={
  <p><button onclick="backup()">Sao lưu ngay</button></p>
  <p>Khôi phục từ file: <input type="file" accept=".json" onchange="restore(this)"></p>
  <p>Mỗi ngày một file riêng: <b>saoluu_congno_năm-tháng-ngày.json</b> (sao lưu nhiều lần trong ngày thì ghi đè file của ngày đó). Máy tính: bấm <b>Chọn thư mục bkcongnopn</b> một lần. iPad và điện thoại: bấm <b>Sao lưu ngay</b>, chọn <b>Lưu vào Tệp</b> rồi chọn thư mục <b>bkcongnopn</b> (tạo sẵn trong ứng dụng Tệp). File PDF báo cáo cũng nên lưu cùng thư mục này.</p></section>`,
-'Phiếu':()=>{let p=person(sel),run=p.old;
- let rows=db.tx.filter(x=>x.who==p.id).sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id).map(x=>{run+=x.pay?-x.amount:x.amount;
- let d=x.pay?(p.type==KH?'Thu tiền':'Trả tiền'):x.items.map(i=>`${esc(i.name)}: ${i.qty.toLocaleString('vi-VN')} ${esc(i.unit)} × ${f(i.price)}`).join('<br>');
- return`<tr><td>${dmy(x.date)}</td><td>${d}${x.note?'<br><i>'+esc(x.note)+'</i>':''}</td><td>${dmy(x.due)}</td><td class="r">${x.pay?'':f(x.amount)}</td><td class="r">${x.pay?f(x.amount):''}</td><td class="r">${f(run)}</td><td><button onclick="del(${x.id})">Xóa</button></td></tr>`});
- return`<section><div class="no"><h3>Chi tiết phát sinh (chỉ xem trên màn hình, không in ra)</h3>${table(['Ngày','Nội dung','Hạn trả','Phát sinh nợ','Đã trả','Còn lại',''],rows)}</div>
+'Phiếu':()=>{let p=person(sel),run=p.old,rows=[];
+ for(const x of db.tx.filter(x=>x.who==p.id).sort((u,v)=>u.date.localeCompare(v.date)||u.id-v.id)){run+=x.pay?-x.amount:x.amount;
+  let its=x.pay?[{name:p.type==KH?'Thu tiền':'Trả tiền',unit:'',qty:'',price:'',pay:1}]:x.items;
+  its.forEach((i,j)=>rows.push(`<tr><td>${j?'':dmy(x.date)}</td><td>${esc(i.name)}</td><td>${esc(i.unit)}</td><td class="r">${i.pay?'':nf(i.qty)}</td><td class="r">${i.pay?'':f(i.price)}</td><td class="r">${i.pay?f(x.amount):f(Math.round(i.qty*i.price))}</td><td>${j?'':dmy(x.due)}</td><td class="r">${j==its.length-1?f(run):''}</td><td>${j?'':`<button onclick="del(${x.id})">Xóa</button>`}</td></tr>`))
+  if(x.note)rows.push(`<tr><td></td><td colspan="8"><i>${esc(x.note)}</i></td></tr>`)}
+ return`<section><div class="no"><h3>Chi tiết phát sinh (chỉ xem trên màn hình)</h3>${table(['Ngày','Mặt hàng','ĐVT','Số lượng','Đơn giá','Thành tiền','Hạn trả','Còn lại',''],rows)}</div>
  <p class="no">Phiếu in theo: ${repSel(false)}</p>${docHTML(partnerDoc(p))}
  <p class="no">Sửa đơn vị của khách: <input size="40" value="${esc(p.org)}" onchange="person(sel).org=this.value.trim();save();show('Phiếu')"></p>
- <p class="no"><button onclick="print()">In phiếu</button> <button onclick="mkPDF('p')">Tạo file PDF</button> <span id="pdfbox"></span></p></section>`}};
+ <p class="no"><button onclick="print()">In phiếu</button> <button onclick="mkPDF('p')">Tạo file PDF</button> <button onclick="exportXlsx('p')">Xuất Excel khách này</button> <span id="pdfbox"></span></p></section>`}};
 function show(t){tab=t;lines=[];$('nav').innerHTML=Object.keys(views).filter(k=>k!='Phiếu').map(k=>`<button class="${k==t?'on':''}" onclick="show('${k}')">${k}</button>`).join('')+'';$('m').innerHTML=oldBox()+`<section id="warn" class="no late" ${dirty()?'':'hidden'}><b>⚠ Có thay đổi chưa sao lưu.</b> <button onclick="backup()">Sao lưu ngay</button></section>`+views[t]();if($('lines'))drawLines()}
 function openP(i){sel=i;show('Phiếu')}
 function filter(){let q=v('q').toLowerCase();document.querySelectorAll('tr.p').forEach(r=>r.hidden=!r.cells[0].textContent.toLowerCase().includes(q))}
